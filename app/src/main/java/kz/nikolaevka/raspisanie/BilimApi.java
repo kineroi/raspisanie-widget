@@ -111,7 +111,14 @@ final class BilimApi {
         } catch (JSONException e) {
             throw new IOException(e);
         }
-        String body = request("POST", API + "/api/v2/os/refresh_token", oldToken, req.toString());
+        String body;
+        try {
+            body = request("POST", API + "/api/v2/os/refresh_token", oldToken, req.toString());
+        } catch (HttpError e) {
+            // 412 «Сіздің сессияңыз аяқталды» — сессию закрыл сам BilimClass, нужен новый вход
+            if (e.code == 412) throw new HttpError(401, e.detail);
+            throw e;
+        }
         try {
             JSONObject o = new JSONObject(body);
             if (!o.has("access_token") && o.optJSONObject("data") != null) o = o.getJSONObject("data");

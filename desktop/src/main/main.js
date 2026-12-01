@@ -444,6 +444,9 @@ function openLogin() {
       shell.openExternal(url);
       return { action: 'deny' };
     });
+    // обычный браузерный User-Agent (без «Electron/…») — проверка Cloudflare на сайте проходит спокойнее
+    loginWin.webContents.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+      + `(KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36`);
     loginWin.loadURL('https://www.bilimclass.kz/login');
 
     const ses = session.fromPartition(BILIM_PARTITION);

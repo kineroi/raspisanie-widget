@@ -78,8 +78,10 @@ async function renew(token, refresh) {
       token, body: JSON.stringify({ refreshToken: refresh }), contentType: 'application/json',
     }));
   } catch (e) {
-    if (e instanceof HttpError && e.isAuth) store.set({ needLogin: true });
-    throw e;
+    // 412 «Сіздің сессияңыз аяқталды» — сессию закрыл сам BilimClass, нужен новый вход
+    const err = e instanceof HttpError && e.code === 412 ? new HttpError(401, e.detail) : e;
+    if (err instanceof HttpError && err.isAuth) store.set({ needLogin: true });
+    throw err;
   }
   if (!o.access_token && o.data) o = o.data;
   if (!o.access_token) {
