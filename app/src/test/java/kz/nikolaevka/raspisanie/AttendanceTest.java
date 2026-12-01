@@ -193,6 +193,13 @@ public class AttendanceTest {
         assertTrue(xml.contains("Список учащихся 4 класса НОЯБРЬ 2026"));
         assertTrue(xml.contains("w:orient=\"landscape\""));
         assertTrue(xml.contains("w:fill=\"F2DCDB\""));
+        assertTrue(xml.contains("w:fill=\"E4DFEC\""));
+        java.util.Set<String> fills = new java.util.HashSet<>();
+        for (Attendance.Reason r : Attendance.REASONS) {
+            fills.add(r.fill);
+            assertTrue(xml.contains("w:fill=\"" + r.fill + "\"/></w:rPr><w:t xml:space=\"preserve\"> " + r.code + " <"));
+        }
+        assertEquals(Attendance.REASONS.length, fills.size());
         assertTrue(xml.contains("Иванов И.И. (4 класс), 03.11: олимпиада &lt;район&gt;"));
         String header = xml.split("<w:tr>")[1];
         assertEquals(25, header.split("<w:tc>", -1).length - 1);

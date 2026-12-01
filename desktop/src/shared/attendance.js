@@ -12,11 +12,12 @@
 }(typeof self !== 'undefined' ? self : this, () => {
   /** valid — уважительная ли причина. */
   const REASONS = [
-    { id: 'sick', code: 'б', name: 'Болел', valid: true },
-    { id: 'free', code: 'осв', name: 'Освобождение', valid: true },
-    { id: 'family', code: 'с/о', name: 'По семейным обстоятельствам', valid: true },
-    { id: 'absent', code: 'н', name: 'Без уважительной причины', valid: false },
-    { id: 'other', code: 'др', name: 'Другое', valid: true },
+    // fill — светлая заливка ячейки в выгрузке Word (чёрный текст читается и при печати)
+    { id: 'sick', code: 'б', name: 'Болел', valid: true, fill: 'DDEBF7' },
+    { id: 'free', code: 'осв', name: 'Освобождение', valid: true, fill: 'E2EFDA' },
+    { id: 'family', code: 'с/о', name: 'По семейным обстоятельствам', valid: true, fill: 'FFF2CC' },
+    { id: 'absent', code: 'н', name: 'Без уважительной причины', valid: false, fill: 'F2DCDB' },
+    { id: 'other', code: 'др', name: 'Другое', valid: true, fill: 'E4DFEC' },
   ];
 
   /** Учебные четверти 2026/2027 года (с ноября). */
@@ -752,8 +753,9 @@
 
   const FONT = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>';
 
-  function run(text, size, bold) {
-    return `<w:r><w:rPr>${FONT}${bold ? '<w:b/>' : ''}<w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr>`
+  function run(text, size, bold, fill = '') {
+    return `<w:r><w:rPr>${FONT}${bold ? '<w:b/>' : ''}<w:sz w:val="${size}"/><w:szCs w:val="${size}"/>`
+      + `${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}</w:rPr>`
       + `<w:t xml:space="preserve">${esc(text)}</w:t></w:r>`;
   }
 
@@ -807,14 +809,19 @@
           + days.map((d) => {
             const m = getMark(j, d, s.id);
             if (m && m.r === 'other' && m.note) notes.push(`${shortName(s.name)} (${c.name}), ${dm(d)}: ${m.note}`);
-            return cell(markCode(m), wDay, { size: 18, shade: m && !reasonById(m.r).valid ? 'F2DCDB' : '' });
+            const r = m ? reasonById(m.r) : null;
+            return cell(markCode(m), wDay, { size: 18, shade: r ? r.fill : '' });
           }).join('')
           + cell(st.total ? String(st.total) : '', wTotal) + cell(st.invalid ? String(st.invalid) : '', wTotal) + '</w:tr>';
       });
       body += '</w:tbl>';
     }
     if (!body) body = para('В журнале пока нет учеников.');
-    body += para('Обозначения: ' + REASONS.map((r) => `${r.code} — ${r.name.toLowerCase()}`).join('; ') + '.', { size: 20, before: 200 });
+    // обозначения: каждое сокращение подсвечено цветом своей причины
+    body += '<w:p><w:pPr><w:spacing w:before="200" w:after="0"/><w:jc w:val="left"/></w:pPr>' + run('Обозначения: ', 20, false)
+      + REASONS.map((r, i) => run(` ${r.code} `, 20, true, r.fill)
+        + run(` — ${r.name.toLowerCase()}${i < REASONS.length - 1 ? '; ' : '.'}`, 20, false)).join('')
+      + '</w:p>';
     if (notes.length) {
       body += para('Примечания:', { size: 20, bold: true, before: 80 });
       for (const n of notes) body += para(n, { size: 20 });

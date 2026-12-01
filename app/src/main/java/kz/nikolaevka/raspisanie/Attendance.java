@@ -42,21 +42,24 @@ final class Attendance {
         final String id, code, name;
         /** Уважительная ли причина. */
         final boolean valid;
+        /** Светлая заливка ячейки в выгрузке Word (как на компьютере). */
+        final String fill;
 
-        Reason(String id, String code, String name, boolean valid) {
+        Reason(String id, String code, String name, boolean valid, String fill) {
             this.id = id;
             this.code = code;
             this.name = name;
             this.valid = valid;
+            this.fill = fill;
         }
     }
 
     static final Reason[] REASONS = {
-            new Reason("sick", "б", "Болел", true),
-            new Reason("free", "осв", "Освобождение", true),
-            new Reason("family", "с/о", "По семейным обстоятельствам", true),
-            new Reason("absent", "н", "Без уважительной причины", false),
-            new Reason("other", "др", "Другое", true),
+            new Reason("sick", "б", "Болел", true, "DDEBF7"),
+            new Reason("free", "осв", "Освобождение", true, "E2EFDA"),
+            new Reason("family", "с/о", "По семейным обстоятельствам", true, "FFF2CC"),
+            new Reason("absent", "н", "Без уважительной причины", false, "F2DCDB"),
+            new Reason("other", "др", "Другое", true, "E4DFEC"),
     };
 
     /** Учебные четверти 2026/2027 года (с ноября): начало и конец. */
@@ -1163,8 +1166,13 @@ final class Attendance {
     private static final String FONT = "<w:rFonts w:ascii=\"Times New Roman\" w:hAnsi=\"Times New Roman\" w:cs=\"Times New Roman\"/>";
 
     private static String run(String text, int size, boolean bold) {
+        return run(text, size, bold, "");
+    }
+
+    private static String run(String text, int size, boolean bold, String fill) {
         return "<w:r><w:rPr>" + FONT + (bold ? "<w:b/>" : "") + "<w:sz w:val=\"" + size + "\"/><w:szCs w:val=\"" + size
-                + "\"/></w:rPr><w:t xml:space=\"preserve\">" + esc(text) + "</w:t></w:r>";
+                + "\"/>" + (fill.isEmpty() ? "" : "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"" + fill + "\"/>")
+                + "</w:rPr><w:t xml:space=\"preserve\">" + esc(text) + "</w:t></w:r>";
     }
 
     private static String para(String text, int size, boolean bold, String align, int before, int after) {
@@ -1229,7 +1237,7 @@ final class Attendance {
                     if (r != null && "other".equals(r.id) && !m.optString("note").isEmpty()) {
                         notes.add(shortName(s.optString("name")) + " (" + c.optString("name") + "), " + dm(d) + ": " + m.optString("note"));
                     }
-                    body.append(cell(markCode(m), wDay, 18, false, "center", r != null && !r.valid ? "F2DCDB" : ""));
+                    body.append(cell(markCode(m), wDay, 18, false, "center", r != null ? r.fill : ""));
                 }
                 body.append(cell(st.total > 0 ? String.valueOf(st.total) : "", wTotal, 20, false, "center", ""))
                         .append(cell(st.invalid > 0 ? String.valueOf(st.invalid) : "", wTotal, 20, false, "center", ""))
@@ -1238,12 +1246,14 @@ final class Attendance {
             body.append("</w:tbl>");
         }
         if (body.length() == 0) body.append(para("В журнале пока нет учеников.", 24, false, "left", 0, 0));
-        StringBuilder legend = new StringBuilder("Обозначения: ");
+        // обозначения: каждое сокращение подсвечено цветом своей причины
+        body.append("<w:p><w:pPr><w:spacing w:before=\"200\" w:after=\"0\"/><w:jc w:val=\"left\"/></w:pPr>")
+                .append(run("Обозначения: ", 20, false));
         for (int i = 0; i < REASONS.length; i++) {
-            if (i > 0) legend.append("; ");
-            legend.append(REASONS[i].code).append(" — ").append(REASONS[i].name.toLowerCase(RU));
+            body.append(run(" " + REASONS[i].code + " ", 20, true, REASONS[i].fill))
+                    .append(run(" — " + REASONS[i].name.toLowerCase(RU) + (i < REASONS.length - 1 ? "; " : "."), 20, false));
         }
-        body.append(para(legend.append('.').toString(), 20, false, "left", 200, 0));
+        body.append("</w:p>");
         if (!notes.isEmpty()) {
             body.append(para("Примечания:", 20, true, "left", 80, 0));
             for (String note : notes) body.append(para(note, 20, false, "left", 0, 0));

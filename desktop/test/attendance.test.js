@@ -179,6 +179,9 @@ test('выгрузка в Word: таблица класса, коды, итог�
   assert.ok(xml.includes('w:orient="landscape"'));
   assert.ok(xml.includes('>Иванов Иван Иванович<'));
   assert.ok(xml.includes('w:fill="F2DCDB"'), 'прогул выделен');
+  assert.ok(xml.includes('w:fill="E4DFEC"'), '«другое» — своим цветом');
+  for (const r of T.REASONS) assert.ok(xml.includes(`<w:shd w:val="clear" w:color="auto" w:fill="${r.fill}"/></w:rPr><w:t xml:space="preserve"> ${r.code} <`), `обозначение ${r.code} в цвете`);
+  assert.equal(new Set(T.REASONS.map((r) => r.fill)).size, T.REASONS.length, 'у каждой причины свой цвет');
   assert.ok(xml.includes('Иванов И.И. (4 класс), 03.11: олимпиада &lt;район&gt;'));
   // 21 учебный день + №, ФИО, Всего, Без ув. пр.
   const header = xml.split('<w:tr>')[1];
