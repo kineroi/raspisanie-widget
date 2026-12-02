@@ -62,8 +62,9 @@ final class Attendance {
             new Reason("other", "др", "Другое", true, "E4DFEC"),
     };
 
-    /** Учебные четверти 2026/2027 года (с ноября): начало и конец. */
+    /** Учебные четверти 2026/2027 года: начало и конец. */
     static final String[][] QUARTERS = {
+            {"2026-09-01", "2026-10-25"},
             {"2026-11-02", "2026-12-27"},
             {"2027-01-11", "2027-03-19"},
             {"2027-03-29", "2027-05-25"},
@@ -73,7 +74,7 @@ final class Attendance {
     static final List<String> HOLIDAYS = Arrays.asList(
             "2026-12-16", "2027-03-08", "2027-05-01", "2027-05-03", "2027-05-07", "2027-05-09", "2027-05-10");
 
-    static final String FIRST_MONTH = "2026-11", LAST_MONTH = "2027-05";
+    static final String FIRST_MONTH = "2026-09", LAST_MONTH = "2027-05";
     private static final String[] MONTHS = {"январь", "февраль", "март", "апрель", "май", "июнь", "июль", "август",
             "сентябрь", "октябрь", "ноябрь", "декабрь"};
 
@@ -280,7 +281,7 @@ final class Attendance {
         return n.substring(0, 1).toUpperCase(RU) + n.substring(1) + " " + month.substring(0, 4);
     }
 
-    /** Месяц журнала для даты (до ноября — ноябрь, после мая — май). */
+    /** Месяц журнала для даты (до сентября — сентябрь, после мая — май). */
     static String defaultMonth(String todayIso) {
         String m = todayIso.substring(0, 7);
         if (m.compareTo(FIRST_MONTH) < 0) return FIRST_MONTH;

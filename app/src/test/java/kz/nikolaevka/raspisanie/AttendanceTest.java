@@ -39,8 +39,18 @@ public class AttendanceTest {
         assertEquals("2026-12-25", dec.get(dec.size() - 1));
         assertEquals("2027-01-11", Attendance.schoolDays(j, "2027-01").get(0));
         assertFalse(Attendance.schoolDays(j, "2027-03").contains("2027-03-23"));
-        assertEquals(Arrays.asList("2026-11", "2026-12", "2027-01", "2027-02", "2027-03", "2027-04", "2027-05"), Attendance.months());
-        assertEquals("2026-11", Attendance.defaultMonth("2026-10-29"));
+        assertEquals(Arrays.asList("2026-09", "2026-10", "2026-11", "2026-12", "2027-01", "2027-02", "2027-03", "2027-04",
+                "2027-05"), Attendance.months());
+        assertEquals("2026-09", Attendance.defaultMonth("2026-08-20"));
+        assertEquals("2026-10", Attendance.defaultMonth("2026-10-29"));
+        // 1 четверть: с 1 сентября по 23 октября, осенние каникулы 26.10–01.11
+        List<String> sep = Attendance.schoolDays(Attendance.empty(), "2026-09");
+        assertEquals("2026-09-01", sep.get(0));
+        assertEquals(22, sep.size());
+        List<String> oct = Attendance.schoolDays(Attendance.empty(), "2026-10");
+        assertEquals("2026-10-23", oct.get(oct.size() - 1));
+        assertEquals(17, oct.size());
+        assertFalse(Attendance.isSchoolDay(Attendance.empty(), "2026-10-26"));
         assertEquals("Ноябрь 2026", Attendance.monthTitle("2026-11"));
 
         Attendance.setSchoolDay(j, "2026-11-06", false);

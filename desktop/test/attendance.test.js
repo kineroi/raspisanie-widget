@@ -23,8 +23,17 @@ test('учебные дни: будни внутри четвертей, без 
   assert.deepEqual(T.schoolDays(j, '2027-01').slice(0, 1), ['2027-01-11']);
   assert.ok(!T.schoolDays(j, '2027-03').includes('2027-03-23'), 'каникулы');
   assert.equal(T.schoolDays(j, '2027-05').slice(-1)[0], '2027-05-25');
-  assert.deepEqual(T.months(), ['2026-11', '2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05']);
-  assert.equal(T.defaultMonth('2026-10-29'), '2026-11');
+  assert.deepEqual(T.months(), ['2026-09', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02', '2027-03', '2027-04', '2027-05']);
+  assert.equal(T.defaultMonth('2026-08-20'), '2026-09');
+  assert.equal(T.defaultMonth('2026-10-29'), '2026-10');
+  // 1 четверть: с 1 сентября (вторник) по 23 октября (пятница), осенние каникулы 26.10–01.11
+  const sep = T.schoolDays(T.empty(), '2026-09');
+  assert.equal(sep[0], '2026-09-01');
+  assert.equal(sep.length, 22);
+  const oct = T.schoolDays(T.empty(), '2026-10');
+  assert.equal(oct[oct.length - 1], '2026-10-23');
+  assert.equal(oct.length, 17);
+  assert.equal(T.isSchoolDay(T.empty(), '2026-10-26'), false);
   assert.equal(T.defaultMonth('2027-01-20'), '2027-01');
   assert.equal(T.monthTitle('2026-11'), 'Ноябрь 2026');
 });
