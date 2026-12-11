@@ -26,6 +26,10 @@ const SYNC_EVERY_MS = 3 * 60 * 60 * 1000;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const BILIM_PARTITION = 'persist:bilim';
 
+// Подпись программы (User-Agent) — латиницей: русское название «Моёрасписание/…» в заголовке портится, и проверка
+// Cloudflare на bilimclass.kz идёт по кругу. Под Chrome не маскируемся: подделку проверка тоже не пропускает.
+app.userAgentFallback = app.userAgentFallback.replace(/[^\x20-\x7e]+\/\S+/g, `raspisanie-desktop/${app.getVersion()}`);
+
 app.setAppUserModelId('kz.nikolaevka.raspisanie');
 
 // Самопроверка (RASPISANIE_SMOKE=1): временный профиль, открыть все окна, собрать ошибки, выйти.
@@ -444,9 +448,6 @@ function openLogin() {
       shell.openExternal(url);
       return { action: 'deny' };
     });
-    // обычный браузерный User-Agent (без «Electron/…») — проверка Cloudflare на сайте проходит спокойнее
-    loginWin.webContents.setUserAgent('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-      + `(KHTML, like Gecko) Chrome/${process.versions.chrome} Safari/537.36`);
     loginWin.loadURL('https://www.bilimclass.kz/login');
 
     const ses = session.fromPartition(BILIM_PARTITION);

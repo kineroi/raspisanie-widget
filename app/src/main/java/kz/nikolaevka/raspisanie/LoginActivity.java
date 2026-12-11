@@ -82,8 +82,13 @@ public class LoginActivity extends Activity {
         col.addView(web, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         setContentView(col);
-        web.loadUrl(SITE + "/login");
-        handler.postDelayed(poll, 2000);
+        // вход заново — с чистого листа: старые cookie (прошлый вход, пропуск проверки Cloudflare) только мешают
+        CookieManager.getInstance().removeAllCookies(removed -> {
+            if (web == null) return;
+            CookieManager.getInstance().flush();
+            web.loadUrl(SITE + "/login");
+            handler.postDelayed(poll, 2000);
+        });
     }
 
     @Override
