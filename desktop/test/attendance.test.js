@@ -306,3 +306,34 @@ test('дни рождения: один список на двух устрой�
     T.setClock(() => Date.now());
   }
 });
+
+test('низкая температура: отметка всем ученикам выбранных классов, прежние причины остаются', () => {
+  const j = school();
+  const [c3, c4, c5] = T.sortedClasses(j);
+  const lis = T.sortedStudents(c4).find((s) => s.name.startsWith('Лис'));
+  T.setMark(j, '2026-12-21', lis.id, 'sick');
+  const r = T.markClasses(j, '2026-12-21', [c3.id, c4.id], 'cold');
+  assert.deepEqual(r, { marked: 4, kept: 1 });
+  for (const c of [c3, c4]) {
+    for (const s of T.sortedStudents(c)) {
+      assert.equal(T.getMark(j, '2026-12-21', s.id).r, s.id === lis.id ? 'sick' : 'cold');
+    }
+  }
+  assert.equal(T.getMark(j, '2026-12-21', T.sortedStudents(c5)[0].id), null, 'невыбранный класс не тронут');
+  assert.equal(T.markCode(T.getMark(j, '2026-12-21', T.sortedStudents(c3)[0].id)), 'нт');
+  assert.equal(T.reasonById('cold').valid, true);
+  // повторно — ничего нового
+  assert.deepEqual(T.markClasses(j, '2026-12-21', [c3.id], 'cold'), { marked: 0, kept: 0 });
+  // снять: только «нт», болезнь остаётся
+  assert.equal(T.unmarkClasses(j, '2026-12-21', [c3.id, c4.id], 'cold'), 4);
+  assert.equal(T.getMark(j, '2026-12-21', lis.id).r, 'sick');
+  assert.equal(T.getMark(j, '2026-12-21', T.sortedStudents(c3)[0].id), null);
+});
+
+test('низкая температура: в ответе WhatsApp и в BilimClass', () => {
+  const j = school();
+  assert.deepEqual(pick(T.parseReply(j, '6 класс: Лис — низкая температура')), [['Лис Евгений', '6 класс', 'cold']]);
+  assert.deepEqual(pick(T.parseReply(j, '6 класс: Лис — температура, болеет')), [['Лис Евгений', '6 класс', 'sick']]);
+  const Absence = require('../src/shared/absence');
+  assert.equal(Absence.CODE.cold, 'missing_due');
+});

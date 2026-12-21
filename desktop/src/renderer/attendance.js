@@ -472,6 +472,115 @@ function renderReply() {
   box.append(card);
 }
 
+// ---------- Низкая температура ----------
+// Актированный день: учитель выбирает день и классы — отметка «нт» встаёт всем ученикам этих классов.
+
+/** null — панель закрыта; иначе { date, ids: Set<id класса> } */
+let cold = null;
+
+function openCold() {
+  cold = { date: todayIso(), ids: new Set() };
+  renderCold();
+}
+
+async function applyCold(mark) {
+  const ids = [...cold.ids];
+  const names = T.sortedClasses(journal).filter((c) => cold.ids.has(c.id)).map((c) => c.name).join(', ');
+  let text;
+  if (mark) {
+    const r = T.markClasses(journal, cold.date, ids, 'cold');
+    text = `Низкая температура ${dm(cold.date)} — ${names}: отмечено ${r.marked}.`
+      + (r.kept ? ` У ${r.kept} уже стояла другая причина — её не меняли.` : '');
+  } else {
+    const n = T.unmarkClasses(journal, cold.date, ids, 'cold');
+    text = `Отметка «низкая температура» ${dm(cold.date)} снята: ${n}.`;
+  }
+  await persist();
+  month = T.defaultMonth(cold.date);
+  cold = null;
+  renderCold();
+  render();
+  message(text);
+}
+
+function renderCold() {
+  const box = $('coldPanel');
+  box.textContent = '';
+  if (!cold) return;
+  const classes = T.sortedClasses(journal);
+  const card = el('div', 'card reply cold');
+  card.append(el('h2', '', 'Низкая температура'));
+  card.append(el('div', 'muted small', 'Выберите день и классы — всем ученикам этих классов встанет отметка «НТ» '
+    + '(уважительная причина). Ученики, у которых уже стоит другая причина, останутся с ней.'));
+
+  const bar = el('div', 'bar');
+  bar.append(el('span', 'muted small', 'День:'));
+  const date = el('input');
+  date.type = 'date';
+  date.value = cold.date;
+  date.addEventListener('change', () => {
+    cold.date = date.value || cold.date;
+    renderCold();
+  });
+  bar.append(date);
+  if (!T.isSchoolDay(journal, cold.date)) {
+    const w = el('span', 'small', 'это не учебный день — проверьте дату');
+    w.style.color = 'var(--orange)';
+    bar.append(w);
+  }
+  card.append(bar);
+
+  const list = el('div', 'classes');
+  const allBox = el('label');
+  const all = el('input');
+  all.type = 'checkbox';
+  all.checked = classes.length > 0 && classes.every((c) => cold.ids.has(c.id));
+  all.addEventListener('change', () => {
+    cold.ids = new Set(all.checked ? classes.map((c) => c.id) : []);
+    renderCold();
+  });
+  allBox.append(all, el('b', '', 'Все классы'));
+  list.append(allBox);
+  for (const c of classes) {
+    const l = el('label');
+    const cb = el('input');
+    cb.type = 'checkbox';
+    cb.checked = cold.ids.has(c.id);
+    cb.addEventListener('change', () => {
+      if (cb.checked) cold.ids.add(c.id);
+      else cold.ids.delete(c.id);
+      renderCold();
+    });
+    const n = T.sortedStudents(c).length;
+    l.append(cb, `${c.name} (${n})`);
+    list.append(l);
+  }
+  card.append(list);
+  if (!classes.length) card.append(el('div', 'muted small', 'В журнале пока нет классов.'));
+
+  const chosen = classes.filter((c) => cold.ids.has(c.id));
+  const marks = chosen.flatMap((c) => T.sortedStudents(c).map((s) => T.getMark(journal, cold.date, s.id)));
+  const free = marks.filter((m) => !m).length;
+  const already = marks.filter((m) => m && m.r === 'cold').length;
+  const other = marks.length - free - already;
+  const actions = el('div', 'bar');
+  const go = el('button', 'primary', !chosen.length ? 'Выберите классы' : free ? `Отметить всех: ${free}` : 'Уже отмечены');
+  go.disabled = !free;
+  go.addEventListener('click', () => applyCold(true));
+  actions.append(go);
+  if (other) actions.append(el('span', 'muted small', `${other} уже с другой причиной — останутся как есть`));
+  if (already) {
+    const undo = el('button', '', `Снять отметку (${already})`);
+    undo.addEventListener('click', () => applyCold(false));
+    actions.append(undo);
+  }
+  const close = el('button', '', 'Закрыть');
+  close.addEventListener('click', () => { cold = null; renderCold(); });
+  actions.append(el('div', 'grow'), close);
+  card.append(actions);
+  box.append(card);
+}
+
 // ---------- Перенос в BilimClass ----------
 // На выбранный день: по каждому уроку учителя — отсутствовавшие ученики этого класса из нашего журнала.
 
@@ -596,6 +705,7 @@ function renderTransfer() {
 
 $('toBilim').addEventListener('click', openTransfer);
 $('paste').addEventListener('click', openReply);
+$('cold').addEventListener('click', openCold);
 $('import').addEventListener('click', importWord);
 $('edit').addEventListener('click', () => {
   editing = !editing;

@@ -13,6 +13,7 @@
     free: 'missing_due',
     family: 'missing_due',
     other: 'missing_due',
+    cold: 'missing_due',
     absent: 'missing_without_reason',
   };
   const PRESENT = 'was_in_class';

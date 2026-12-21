@@ -312,12 +312,89 @@ public class AttendanceActivity extends Activity {
             wa.setOnClickListener(v -> openReply());
             card.addView(wa, margins(dp(8), dp(42)));
         }
+        if (!Attendance.sortedClasses(journal).isEmpty()) {
+            Button cold = Ui.button(this, "Низкая температура", false);
+            cold.setOnClickListener(v -> coldDialog());
+            card.addView(cold, margins(dp(8), dp(42)));
+        }
         if (school && Bilim.isConnected(this)) {
             Button bc = Ui.button(this, "Перенести в BilimClass", false);
             bc.setOnClickListener(v -> transferToBilim());
             card.addView(bc, margins(dp(8), dp(42)));
         }
         return card;
+    }
+
+    // ---------- Низкая температура ----------
+    // Актированный день: учитель выбирает классы — отметка «нт» встаёт всем ученикам этих классов на выбранный день.
+
+    private void coldDialog() {
+        List<JSONObject> classes = Attendance.sortedClasses(journal);
+        String[] items = new String[classes.size() + 1];
+        boolean[] checked = new boolean[items.length];
+        items[0] = "Все классы";
+        int already = 0;
+        for (int i = 0; i < classes.size(); i++) {
+            List<JSONObject> st = Attendance.sortedStudents(classes.get(i));
+            items[i + 1] = classes.get(i).optString("name") + " (" + st.size() + ")";
+            for (JSONObject s : st) {
+                JSONObject m = Attendance.getMark(journal, date, s.optString("id"));
+                if (m != null && "cold".equals(m.optString("r"))) already++;
+            }
+        }
+        String title = "Низкая температура · " + Attendance.dm(date)
+                + (Attendance.isSchoolDay(journal, date) ? "" : " (не учебный день!)");
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setMultiChoiceItems(items, checked, null)
+                .setPositiveButton("Отметить всех", null)
+                .setNegativeButton("Отмена", null);
+        if (already > 0) b.setNeutralButton("Снять отметку (" + already + ")", null);
+        AlertDialog dlg = b.create();
+        dlg.setOnShowListener(x -> {
+            android.widget.ListView list = dlg.getListView();
+            list.setOnItemClickListener((parent, view, pos, id) -> {
+                if (pos == 0) {
+                    boolean on = list.isItemChecked(0);
+                    for (int i = 1; i < items.length; i++) list.setItemChecked(i, on);
+                } else {
+                    boolean all = true;
+                    for (int i = 1; i < items.length; i++) all &= list.isItemChecked(i);
+                    list.setItemChecked(0, all);
+                }
+            });
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> applyCold(dlg, classes, true));
+            Button undo = dlg.getButton(AlertDialog.BUTTON_NEUTRAL);
+            if (undo != null) undo.setOnClickListener(v -> applyCold(dlg, classes, false));
+        });
+        dlg.show();
+    }
+
+    private void applyCold(AlertDialog dlg, List<JSONObject> classes, boolean mark) {
+        android.widget.ListView list = dlg.getListView();
+        List<String> ids = new java.util.ArrayList<>(), names = new java.util.ArrayList<>();
+        for (int i = 0; i < classes.size(); i++) {
+            if (!list.isItemChecked(i + 1)) continue;
+            ids.add(classes.get(i).optString("id"));
+            names.add(classes.get(i).optString("name"));
+        }
+        if (ids.isEmpty()) {
+            toast("Выберите классы.");
+            return;
+        }
+        dlg.dismiss();
+        String text;
+        if (mark) {
+            Attendance.Bulk r = Attendance.markClasses(journal, date, ids, "cold");
+            text = "Низкая температура " + Attendance.dm(date) + " — " + String.join(", ", names) + ": отмечено " + r.marked + "."
+                    + (r.kept > 0 ? " У " + r.kept + " уже стояла другая причина — её не меняли." : "");
+        } else {
+            int n = Attendance.unmarkClasses(journal, date, ids, "cold");
+            text = "Отметка «низкая температура» " + Attendance.dm(date) + " снята: " + n + ".";
+        }
+        persist();
+        render();
+        toast(text);
     }
 
     // ---------- Перенос в BilimClass ----------
@@ -470,6 +547,7 @@ public class AttendanceActivity extends Activity {
             case "free": return new int[]{R.color.a_blue, R.color.a_blue_soft};
             case "family": return new int[]{R.color.a_primary, R.color.a_primary_soft};
             case "absent": return new int[]{R.color.a_red, R.color.a_red_soft};
+            case "cold": return new int[]{R.color.a_cyan, R.color.a_cyan_soft};
             default: return new int[]{R.color.a_muted, R.color.a_bg};
         }
     }

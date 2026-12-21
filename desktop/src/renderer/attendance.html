@@ -27,6 +27,7 @@
     .r-family { background: var(--primary-soft); color: var(--primary); }
     .r-absent { background: var(--red-soft); color: var(--red); }
     .r-other { background: var(--green-soft); color: var(--green); }
+    .r-cold { background: var(--cyan-soft); color: var(--cyan); }
     .scroll-x { overflow-x: auto; margin-top: 10px; }
     table { border-collapse: collapse; font-size: 13px; }
     th, td { border: 1px solid var(--border); padding: 0; height: 32px; text-align: center; }
@@ -67,6 +68,8 @@
     .reply .row-item .src { flex-basis: 100%; font-size: 12px; color: var(--muted); padding-left: 26px; }
     .reply .group { font-size: 12px; color: var(--orange); padding-top: 8px; }
     .reply .need { outline: 2px solid var(--red); }
+    .cold .classes { display: flex; gap: 6px 18px; flex-wrap: wrap; margin-top: 10px; }
+    .cold .classes label { display: inline-flex; gap: 6px; align-items: center; color: var(--text); }
   </style>
 </head>
 <body>
@@ -79,6 +82,7 @@
       </div>
       <button id="syncNow">Синхронизировать</button>
       <button id="paste">Ответ из WhatsApp</button>
+      <button id="cold">Низкая температура</button>
       <button id="toBilim">В BilimClass</button>
       <button id="import">Загрузить списки из Word</button>
       <button id="edit">Изменить списки</button>
@@ -89,6 +93,7 @@
     <div class="legend" id="legend"></div>
     <div id="message" class="small" style="margin-top: 8px"></div>
     <div id="reply"></div>
+    <div id="coldPanel"></div>
     <div id="transfer"></div>
     <div id="classes"></div>
     <div class="small muted" style="margin-top: 16px">

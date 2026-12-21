@@ -60,6 +60,8 @@ final class Attendance {
             new Reason("family", "с/о", "По семейным обстоятельствам", true, "FFF2CC"),
             new Reason("absent", "н", "Без уважительной причины", false, "F2DCDB"),
             new Reason("other", "др", "Другое", true, "E4DFEC"),
+            // актированный день: занятия отменены из-за мороза — ставится сразу всему классу
+            new Reason("cold", "нт", "Низкая температура", true, "DAEEF3"),
     };
 
     /** Учебные четверти 2026/2027 года: начало и конец. */
@@ -395,6 +397,48 @@ final class Attendance {
     private static int classNumber(JSONObject c) {
         Matcher m = Pattern.compile("^(\\d+)").matcher(c.optString("name"));
         return m.find() ? Integer.parseInt(m.group(1)) : 99;
+    }
+
+    /** Сколько отмечено и сколько оставлено с прежней причиной. */
+    static final class Bulk {
+        int marked, kept;
+    }
+
+    /**
+     * Отметить сразу всех учеников выбранных классов за один день (например, «Низкая температура»).
+     * Уже стоящие другие причины (болел, освобождение…) не трогаем — они точнее.
+     */
+    static Bulk markClasses(JSONObject j, String iso, java.util.Collection<String> classIds, String reason) {
+        Bulk out = new Bulk();
+        if (reasonById(reason) == null) return out;
+        for (JSONObject c : sortedClasses(j)) {
+            if (!classIds.contains(c.optString("id"))) continue;
+            for (JSONObject s : sortedStudents(c)) {
+                JSONObject m = getMark(j, iso, s.optString("id"));
+                if (m != null && !reason.equals(m.optString("r"))) out.kept++;
+                else if (m == null) {
+                    setMark(j, iso, s.optString("id"), reason, "");
+                    out.marked++;
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Снять у выбранных классов за день отметки с этой причиной (поставили по ошибке). → сколько снято. */
+    static int unmarkClasses(JSONObject j, String iso, java.util.Collection<String> classIds, String reason) {
+        int n = 0;
+        for (JSONObject c : sortedClasses(j)) {
+            if (!classIds.contains(c.optString("id"))) continue;
+            for (JSONObject s : sortedStudents(c)) {
+                JSONObject m = getMark(j, iso, s.optString("id"));
+                if (m != null && reason.equals(m.optString("r"))) {
+                    setMark(j, iso, s.optString("id"), "", "");
+                    n++;
+                }
+            }
+        }
+        return n;
     }
 
     static List<JSONObject> sortedClasses(JSONObject j) {
@@ -943,6 +987,8 @@ final class Attendance {
             {"absent", "без\\s+уваж|неуваж|прогул|не\\s+знаю\\s+почему|причина\\s+неизвестн|без\\s+причин"},
             {"family", "семейн|с/о(?![а-я])|по\\s+сем"},
             {"free", "освобожд|освоб|(^|[^а-я])осв([^а-я]|$)"},
+            // раньше «болел»: «низкая температура» — это мороз, а не болезнь
+            {"cold", "низк\\S*\\s+температур|из-за\\s+(мороз|холод)|актир|отмен\\S*\\s+заняти"},
             {"sick", "(^|[^а-я])бол(е|ё)?(ет|ют|ен|ьн|еть|ел|ела|ели|еют)|болезн|заболе|орви|грипп|температур|простуд|больничн"
                     + "|у\\s+врача|в\\s+больниц"},
             {"other", "соревнован|олимпиад|конкурс|санатор|сборы|выступлен|экскурси|лагер"},
@@ -960,7 +1006,7 @@ final class Attendance {
             "месте", "без", "причины", "по", "семейным", "обстоятельствам", "освобождение", "спасибо", "итого", "из", "не",
             "пришли", "пришёл", "пришел", "пришла", "сегодня", "вчера", "завтра", "ученики", "ученик", "ученица",
             "уважительной", "причине", "соревнования", "олимпиада", "справка", "орви", "другое", "пожалуйста", "напишите",
-            "хорошо", "ок", "да", "температура");
+            "хорошо", "ок", "да", "температура", "низкая", "низкой", "актированный", "актированная", "мороз", "мороза");
     private static final Pattern CLASS_1 = Pattern.compile(
             "(?:^|[^\\d])(\\d{1,2})\\s*(?:-?(?:й|м|го|ом))?\\s*[«\"]?([А-ЯЁ])?[»\"]?\\s*(?:кл(?:асс[а-я]*)?(?![а-я]))", CI);
     private static final Pattern CLASS_2 = Pattern.compile("^\\s*(\\d{1,2})\\s*[«\"]?([А-ЯЁ])?[»\"]?\\s*[:\\-–—)]", CI);

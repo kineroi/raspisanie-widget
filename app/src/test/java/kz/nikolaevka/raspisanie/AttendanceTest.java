@@ -231,6 +231,37 @@ public class AttendanceTest {
     }
 
     /** Выдуманная школа с теми же трудностями, что в настоящей: одна фамилия в разных классах, брат и сестра. */
+    @Test
+    public void coldMarksWholeClasses() {
+        JSONObject j = school();
+        List<JSONObject> cls = Attendance.sortedClasses(j);
+        JSONObject c3 = cls.get(0), c4 = cls.get(1), c5 = cls.get(2);
+        String lis = null;
+        for (JSONObject s : Attendance.sortedStudents(c4)) if (s.optString("name").startsWith("Лис")) lis = s.optString("id");
+        String d = "2026-12-21";
+        Attendance.setMark(j, d, lis, "sick", null);
+        Attendance.Bulk r = Attendance.markClasses(j, d, Arrays.asList(c3.optString("id"), c4.optString("id")), "cold");
+        assertEquals(4, r.marked);
+        assertEquals(1, r.kept);
+        for (JSONObject c : Arrays.asList(c3, c4)) {
+            for (JSONObject s : Attendance.sortedStudents(c)) {
+                String sid = s.optString("id");
+                assertEquals(sid.equals(lis) ? "sick" : "cold", Attendance.getMark(j, d, sid).optString("r"));
+            }
+        }
+        assertNull(Attendance.getMark(j, d, Attendance.sortedStudents(c5).get(0).optString("id")));
+        assertEquals("нт", Attendance.markCode(Attendance.getMark(j, d, Attendance.sortedStudents(c3).get(0).optString("id"))));
+        assertTrue(Attendance.reasonById("cold").valid);
+        assertEquals(0, Attendance.markClasses(j, d, Arrays.asList(c3.optString("id")), "cold").marked);
+        assertEquals(4, Attendance.unmarkClasses(j, d, Arrays.asList(c3.optString("id"), c4.optString("id")), "cold"));
+        assertEquals("sick", Attendance.getMark(j, d, lis).optString("r"));
+        assertNull(Attendance.getMark(j, d, Attendance.sortedStudents(c3).get(0).optString("id")));
+
+        assertEquals(Arrays.asList("Лис Евгений · 6 класс · cold"), pick(Attendance.parseReply(j, "6 класс: Лис — низкая температура")));
+        assertEquals(Arrays.asList("Лис Евгений · 6 класс · sick"), pick(Attendance.parseReply(j, "6 класс: Лис — температура, болеет")));
+        assertEquals("missing_due", Absence.code("cold"));
+    }
+
     private static JSONObject school() {
         JSONObject j = Attendance.empty();
         add(j, "3 класс", "Котов Николай Петрович", "Котова Алиса Денисовна");

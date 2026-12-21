@@ -29,6 +29,8 @@
     <color name="a_on_primary">#1C1024</color>
     <color name="a_blue">#4D79FF</color>
     <color name="a_blue_soft">#1D253D</color>
+    <color name="a_cyan">#4CC9E0</color>
+    <color name="a_cyan_soft">#16323A</color>
     <color name="a_red">#FF4C58</color>
     <color name="a_red_soft">#3D1C1F</color>
     <color name="a_orange">#FFA34C</color>

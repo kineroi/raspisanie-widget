@@ -18,6 +18,8 @@
     { id: 'family', code: 'с/о', name: 'По семейным обстоятельствам', valid: true, fill: 'FFF2CC' },
     { id: 'absent', code: 'н', name: 'Без уважительной причины', valid: false, fill: 'F2DCDB' },
     { id: 'other', code: 'др', name: 'Другое', valid: true, fill: 'E4DFEC' },
+    // актированный день: занятия отменены из-за мороза — ставится сразу всему классу
+    { id: 'cold', code: 'нт', name: 'Низкая температура', valid: true, fill: 'DAEEF3' },
   ];
 
   /** Учебные четверти 2026/2027 года. */
@@ -165,6 +167,44 @@
     const text = String(note || '').trim();
     if (m.r === 'other' && text) m.note = text;
     day[sid] = m;
+  }
+
+  /**
+   * Отметить сразу всех учеников выбранных классов за один день (например, «Низкая температура»).
+   * Уже стоящие другие причины (болел, освобождение…) не трогаем — они точнее.
+   * → { marked, kept }: сколько отмечено и сколько оставлено с прежней причиной.
+   */
+  function markClasses(j, iso, classIds, reason) {
+    const out = { marked: 0, kept: 0 };
+    if (!reasonById(reason)) return out;
+    for (const c of sortedClasses(j)) {
+      if (!classIds.includes(c.id)) continue;
+      for (const s of sortedStudents(c)) {
+        const m = getMark(j, iso, s.id);
+        if (m && m.r !== reason) out.kept++;
+        else if (!m) {
+          setMark(j, iso, s.id, reason);
+          out.marked++;
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Снять у выбранных классов за день отметки с этой причиной (поставили по ошибке). → сколько снято. */
+  function unmarkClasses(j, iso, classIds, reason) {
+    let n = 0;
+    for (const c of sortedClasses(j)) {
+      if (!classIds.includes(c.id)) continue;
+      for (const s of sortedStudents(c)) {
+        const m = getMark(j, iso, s.id);
+        if (m && m.r === reason) {
+          setMark(j, iso, s.id, '');
+          n++;
+        }
+      }
+    }
+    return n;
   }
 
   /** Код в клетке журнала: «б», «н»… Для «Другое» — «др». */
@@ -592,6 +632,8 @@
     ['absent', /без\s+уваж|неуваж|прогул|не\s+знаю\s+почему|причина\s+неизвестн|без\s+причин/],
     ['family', /семейн|с\/о(?![а-я])|по\s+сем/],
     ['free', /освобожд|освоб|(^|[^а-я])осв([^а-я]|$)/],
+    // раньше «болел»: «низкая температура» — это мороз, а не болезнь
+    ['cold', /низк\S*\s+температур|из-за\s+(мороз|холод)|актир|отмен\S*\s+заняти/],
     ['sick', /(^|[^а-я])бол(е|ё)?(ет|ют|ен|ьн|еть|ел|ела|ели|еют)|болезн|заболе|орви|грипп|температур|простуд|больничн|у\s+врача|в\s+больниц/],
     ['other', /соревнован|олимпиад|конкурс|санатор|сборы|выступлен|экскурси|лагер/],
   ];
@@ -601,7 +643,7 @@
     'больна', 'отсутствуют', 'отсутствует', 'отсутствующих', 'нет', 'все', 'всё', 'на', 'месте', 'без', 'причины',
     'по', 'семейным', 'обстоятельствам', 'освобождение', 'спасибо', 'итого', 'из', 'не', 'пришли', 'пришёл',
     'пришел', 'пришла', 'сегодня', 'вчера', 'завтра', 'ученики', 'ученик', 'ученица', 'уважительной', 'причине',
-    'соревнования', 'олимпиада', 'справка', 'орви', 'другое', 'пожалуйста', 'напишите', 'хорошо', 'ок', 'да', 'температура']);
+    'соревнования', 'олимпиада', 'справка', 'орви', 'другое', 'пожалуйста', 'напишите', 'хорошо', 'ок', 'да', 'температура', 'низкая', 'низкой', 'актированный', 'актированная', 'мороз', 'мороза']);
 
   const norm = (w) => String(w || '').toLowerCase().replace(/ё/g, 'е');
 
@@ -858,7 +900,7 @@
   return {
     REASONS, QUARTERS, HOLIDAYS, SICK_DAYS, ABSENT_COUNT,
     setClock, reasonById, empty, normalize, merge, same, rename, addDays, isSchoolDay, setSchoolDay, months, monthTitle, defaultMonth, monthColumns, schoolDays,
-    getMark, setMark, markCode, monthStats, fixName, classGenitive, sortedClasses, sortedStudents, addClass, addStudent,
+    getMark, setMark, markClasses, unmarkClasses, markCode, monthStats, fixName, classGenitive, sortedClasses, sortedStudents, addClass, addStudent,
     removeStudent, removeClass, parseTemplate, importClasses, alerts, alertText, documentXml, docxFiles, fileName, plural,
     parseReply, parseBirthdays, addBirthdays, removeBirthday, nextBirthday, upcomingBirthdays, birthdayText,
   };
