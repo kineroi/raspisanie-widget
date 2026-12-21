@@ -36,6 +36,22 @@ function writeAtomic(dest, text) {
   fs.renameSync(tmp, dest);
 }
 
+/** Записать файл на Диск и проверить, что он записался целиком; если нет — переписать с явной обрезкой. */
+function writeRemote(dest, text) {
+  writeAtomic(dest, text);
+  if (fs.readFileSync(dest, 'utf8') === text) return;
+  const data = Buffer.from(text, 'utf8');
+  const fd = fs.openSync(dest, 'w');
+  try {
+    fs.writeSync(fd, data, 0, data.length, 0);
+    fs.ftruncateSync(fd, data.length);
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  if (fs.readFileSync(dest, 'utf8') !== text) throw new Error('файл на Диске записался не полностью — попробую ещё раз позже');
+}
+
 function writeLocal(j) {
   cache = T.normalize(j);
   writeAtomic(file(), JSON.stringify(cache));
@@ -73,8 +89,9 @@ async function runSync() {
   }
   try {
     let theirs = null;
+    let broken = false;
     try {
-      theirs = JSON.parse(await fs.promises.readFile(remote, 'utf8'));
+      ({ data: theirs, broken } = T.parseJournal(await fs.promises.readFile(remote, 'utf8')));
     } catch (err) {
       // файла ещё нет — создадим; файл есть, но не читается (Диск как раз его обновляет) — попробуем позже
       if (err.code !== 'ENOENT') throw err;
@@ -83,7 +100,7 @@ async function runSync() {
     const merged = T.merge(mine, theirs || T.empty());
     const changed = !T.same(merged, mine);
     if (changed) writeLocal(merged);
-    if (!theirs || !T.same(merged, theirs)) writeAtomic(remote, JSON.stringify(merged));
+    if (!theirs || broken || !T.same(merged, theirs)) writeRemote(remote, JSON.stringify(merged));
     status = { state: 'ok', at: Date.now(), message: '' };
     return changed;
   } catch (err) {
@@ -126,4 +143,5 @@ function alerts() {
 
 const hasClasses = () => T.sortedClasses(load()).length > 0;
 
-module.exports = { load, save, sync, syncStatus, importDocx, exportDocx, alerts, hasClasses };
+module.exports = {
+  load, save, sync, syncStatus, importDocx, exportDocx, alerts, hasClasses };

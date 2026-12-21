@@ -223,6 +223,41 @@
     return s;
   }
 
+  /**
+   * JSON журнала, даже если после него в файле остался мусор. Google Диск для компьютера иногда заменяет
+   * файл, не обрезав старое содержимое: в начале — новый журнал, за ним — хвост прежней, более длинной версии.
+   * → { data, broken }: broken — файл нужно переписать начисто.
+   */
+  function parseJournal(text) {
+    try {
+      return { data: JSON.parse(text), broken: false };
+    } catch (err) {
+      const end = jsonEnd(text);
+      if (end < 0 || end === text.length) throw err;
+      return { data: JSON.parse(text.slice(0, end)), broken: true };
+    }
+  }
+
+  /** Где кончается первый объект JSON в тексте (с учётом строк и экранирования); -1 — не нашёлся. */
+  function jsonEnd(text) {
+    let depth = 0;
+    let inString = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inString) {
+        if (ch === '\\') i++;
+        else if (ch === '"') inString = false;
+      } else if (ch === '"') inString = true;
+      else if (ch === '{' || ch === '[') depth++;
+      else if (ch === '}' || ch === ']') {
+        depth--;
+        if (depth === 0) return i + 1;
+        if (depth < 0) return -1;
+      }
+    }
+    return -1;
+  }
+
   // ---------- Классы и ученики ----------
 
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -899,7 +934,7 @@
 
   return {
     REASONS, QUARTERS, HOLIDAYS, SICK_DAYS, ABSENT_COUNT,
-    setClock, reasonById, empty, normalize, merge, same, rename, addDays, isSchoolDay, setSchoolDay, months, monthTitle, defaultMonth, monthColumns, schoolDays,
+    setClock, reasonById, empty, normalize, parseJournal, merge, same, rename, addDays, isSchoolDay, setSchoolDay, months, monthTitle, defaultMonth, monthColumns, schoolDays,
     getMark, setMark, markClasses, unmarkClasses, markCode, monthStats, fixName, classGenitive, sortedClasses, sortedStudents, addClass, addStudent,
     removeStudent, removeClass, parseTemplate, importClasses, alerts, alertText, documentXml, docxFiles, fileName, plural,
     parseReply, parseBirthdays, addBirthdays, removeBirthday, nextBirthday, upcomingBirthdays, birthdayText,

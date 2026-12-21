@@ -337,3 +337,20 @@ test('низкая температура: в ответе WhatsApp и в BilimC
   const Absence = require('../src/shared/absence');
   assert.equal(Absence.CODE.cold, 'missing_due');
 });
+
+test('файл с Диска: после журнала остался хвост старой версии', () => {
+  const j = school();
+  const full = JSON.stringify(j);
+  const shorter = JSON.stringify({ ...j, classes: j.classes.slice(0, 1) });
+  // Диск заменил файл, не обрезав: новое содержимое + конец старого
+  const broken = shorter + full.slice(shorter.length);
+  assert.throws(() => JSON.parse(broken));
+  const r = T.parseJournal(broken);
+  assert.equal(r.broken, true);
+  assert.deepEqual(r.data, JSON.parse(shorter));
+  assert.deepEqual(T.parseJournal(full), { data: j, broken: false });
+  // скобки и кавычки внутри строк не сбивают
+  const tricky = JSON.stringify({ classes: [{ name: 'a } ] " \\ {' }] });
+  assert.equal(T.parseJournal(tricky + '}]x').data.classes[0].name, 'a } ] " \\ {');
+  assert.throws(() => T.parseJournal('{"classes": ['));
+});
